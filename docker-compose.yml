@@ -1,0 +1,65 @@
+# NoteWeb Docker Configuration
+
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: noteweb-db
+    environment:
+      POSTGRES_USER: noteweb
+      POSTGRES_PASSWORD: noteweb_password
+      POSTGRES_DB: noteweb
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - noteweb-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: noteweb-backend
+    environment:
+      PORT: 4000
+      FRONTEND_URL: http://localhost:5173
+      NODE_ENV: development
+      SUPABASE_DATABASE_URL: postgresql://noteweb:noteweb_password@postgres:5432/noteweb
+      JWT_SECRET: change_this_jwt_secret_in_production
+      AUTH_SECRET: your_auth_secret_key_change_in_production
+    ports:
+      - "4000:4000"
+      - "8080:8080"
+    depends_on:
+      - postgres
+    networks:
+      - noteweb-network
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: noteweb-frontend
+    environment:
+      VITE_API_URL: http://localhost:4000
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    networks:
+      - noteweb-network
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+
+volumes:
+  postgres_data:
+
+networks:
+  noteweb-network:
+    driver: bridge
